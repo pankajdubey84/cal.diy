@@ -190,6 +190,18 @@ export const EventMeta = ({
               </ScrollableWithGradients>
             </EventMetaBlock>
           )}
+          {event.metadata?.eventTemplateInstructions && (
+            <EventMetaBlock data-testid="event-meta-instructions" contentClassName="mb-8">
+              <p className="text-subtle mb-1 text-sm font-medium">{t("event_type_template_instructions")}</p>
+              <ScrollableWithGradients
+                className="wrap-break-word scroll-bar max-h-[120px] max-w-full overflow-y-auto pr-4"
+                ariaLabel={t("event_type_template_instructions")}>
+                <p className="text-default text-sm whitespace-pre-wrap">
+                  {event.metadata.eventTemplateInstructions}
+                </p>
+              </ScrollableWithGradients>
+            </EventMetaBlock>
+          )}
           <div className="stack-y-4 font-medium rtl:-mr-2">
             {rescheduleUid && bookingData && (
               <EventMetaBlock icon="calendar">

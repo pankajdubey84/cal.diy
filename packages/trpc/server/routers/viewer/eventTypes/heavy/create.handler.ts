@@ -1,5 +1,7 @@
 import { getDefaultLocations } from "@calcom/app-store/_utils/getDefaultLocations";
 import { DailyLocationType } from "@calcom/app-store/constants";
+import { buildMetadataFromTemplate } from "@calcom/features/event-type-templates/lib/applyEventTypeTemplate";
+import { EventTypeTemplateService } from "@calcom/features/event-type-templates/lib/EventTypeTemplateService";
 import { EventTypeRepository } from "@calcom/features/eventtypes/repositories/eventTypeRepository";
 import type { PrismaClient } from "@calcom/prisma";
 import { Prisma } from "@calcom/prisma/client";
@@ -50,6 +52,7 @@ export const createHandler = async ({ ctx, input }: CreateOptions) => {
     locations: inputLocations,
     scheduleId,
     calVideoSettings,
+    templateId,
     ...rest
   } = input;
 
@@ -70,15 +73,38 @@ export const createHandler = async ({ ctx, input }: CreateOptions) => {
     });
   }
 
+  let templateOverrides: Partial<{
+    description: string | null | undefined;
+    length: number;
+    locations: EventTypeLocation[];
+    metadata: Prisma.InputJsonObject;
+  }> = {};
+
+  if (templateId) {
+    const template = await EventTypeTemplateService.assertCanAccessTemplate(userId, templateId);
+    templateOverrides = {
+      description: rest.description ?? template.description ?? undefined,
+      length: rest.length ?? template.length,
+      locations:
+        inputLocations && inputLocations.length > 0
+          ? inputLocations
+          : ((template.locations as EventTypeLocation[] | null) ?? undefined),
+      metadata: buildMetadataFromTemplate(metadata, template),
+    };
+  }
+
   const locations: EventTypeLocation[] =
-    inputLocations && inputLocations.length !== 0 ? inputLocations : await getDefaultLocations(ctx.user);
+    templateOverrides.locations ??
+    (inputLocations && inputLocations.length !== 0 ? inputLocations : await getDefaultLocations(ctx.user));
 
   const isCalVideoLocationActive = locations.some((location) => location.type === DailyLocationType);
 
   const data: Prisma.EventTypeCreateInput = {
     ...rest,
+    description: templateOverrides.description ?? rest.description,
+    length: templateOverrides.length ?? rest.length,
     owner: teamId ? undefined : { connect: { id: userId } },
-    metadata: (metadata as Prisma.InputJsonObject) ?? undefined,
+    metadata: templateOverrides.metadata ?? ((metadata as Prisma.InputJsonObject) ?? undefined),
     // Only connecting the current user for non-managed event types and non team event types
     users: isManagedEventType || schedulingType ? undefined : { connect: { id: userId } },
     locations,

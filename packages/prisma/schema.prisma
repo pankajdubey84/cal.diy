@@ -305,6 +305,39 @@ model EventType {
   @@index([restrictionScheduleId])
 }
 
+enum EventTypeTemplateScope {
+  USER
+  TEAM
+  ORGANIZATION
+}
+
+model EventTypeTemplate {
+  id                Int                    @id @default(autoincrement())
+  uuid              String                 @unique @default(uuid()) @db.Uuid
+  name              String
+  description       String?
+  instructions      String?
+  /// Custom messaging shown to attendees (confirmation, reminder, cancellation)
+  attendeeMessaging Json?
+  length            Int                    @default(30)
+  locations         Json?
+  metadata          Json?
+  scope             EventTypeTemplateScope
+  teamId            Int?
+  team              Team?                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  organizationId    Int?
+  organization      Team?                  @relation("OrganizationEventTypeTemplates", fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById       Int
+  createdBy         User                   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@index([teamId])
+  @@index([organizationId])
+  @@index([createdById])
+  @@index([scope])
+}
+
 model Credential {
   id           Int     @id @default(autoincrement())
   // @@type is deprecated
@@ -507,6 +540,7 @@ model User {
   agents                         Agent[]
   oAuthClients                   OAuthClient[]
   holidaySettings                UserHolidaySettings?
+  createdEventTypeTemplates      EventTypeTemplate[]
 
   autoOptInFeatures Boolean @default(false)
 
@@ -573,6 +607,8 @@ model Team {
   hideBookATeamMember    Boolean                 @default(false)
   members                Membership[]
   eventTypes             EventType[]
+  eventTypeTemplates     EventTypeTemplate[]
+  organizationEventTypeTemplates EventTypeTemplate[] @relation("OrganizationEventTypeTemplates")
   createdAt              DateTime                @default(now())
   /// @zod.import(["import { teamMetadataSchema } from '../../zod-utils'"]).custom.use(teamMetadataSchema)
   metadata               Json?

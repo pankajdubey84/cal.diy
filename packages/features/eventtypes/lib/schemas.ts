@@ -82,6 +82,7 @@ export type TCreateEventTypeInput = {
   afterEventBuffer?: number;
   scheduleId?: number;
   calVideoSettings?: CalVideoSettings;
+  templateId?: number;
 };
 
 export const createEventTypeInput: z.ZodType<TCreateEventTypeInput> = z
@@ -102,6 +103,7 @@ export const createEventTypeInput: z.ZodType<TCreateEventTypeInput> = z
     afterEventBuffer: z.number().int().min(0).optional(),
     scheduleId: z.number().int().optional(),
     calVideoSettings: calVideoSettingsSchema,
+    templateId: z.number().int().optional(),
   })
   .partial({ hidden: true, locations: true })
   .refine((data) => (data.teamId ? data.teamId && data.schedulingType : true), {
