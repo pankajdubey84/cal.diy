@@ -127,6 +127,13 @@ export class BookingEmailSmsHandler {
       },
       metadata
     );
+
+    if (evt.uid) {
+      const { recordRescheduleNotificationSent } = await import(
+        "@calcom/features/booking-activity/lib/service/recordNotificationActivity"
+      );
+      void recordRescheduleNotificationSent(evt.uid);
+    }
   }
 
   /**
@@ -280,6 +287,13 @@ export class BookingEmailSmsHandler {
         isAttendeeConfirmationEmailDisabled,
         metadata
       );
+
+      if (evt.uid) {
+        const { recordConfirmationNotificationSent } = await import(
+          "@calcom/features/booking-activity/lib/service/recordNotificationActivity"
+        );
+        void recordConfirmationNotificationSent(evt.uid);
+      }
     } catch (err) {
       this.log.error("Failed to send scheduled event related emails", err);
     }
@@ -315,6 +329,13 @@ export class BookingEmailSmsHandler {
         sendOrganizerRequestEmail(eventWithNotes, metadata),
         sendAttendeeRequestEmailAndSMS(eventWithNotes, attendees[0], metadata),
       ]);
+
+      if (evt.uid) {
+        const { recordRequestNotificationSent } = await import(
+          "@calcom/features/booking-activity/lib/service/recordNotificationActivity"
+        );
+        void recordRequestNotificationSent(evt.uid);
+      }
     } catch (err) {
       this.log.error("Failed to send requested event related emails", err);
     }
@@ -343,6 +364,13 @@ export class BookingEmailSmsHandler {
         newGuests,
         eventTypeMetadata: metadata,
       });
+
+      if (evt.uid) {
+        const { recordAddGuestNotificationSent } = await import(
+          "@calcom/features/booking-activity/lib/service/recordNotificationActivity"
+        );
+        void recordAddGuestNotificationSent(evt.uid, newGuests);
+      }
     } catch (err) {
       this.log.error("Failed to send add attendee related emails and SMS", err);
     }

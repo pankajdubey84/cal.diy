@@ -2528,6 +2528,39 @@ model BookingAudit {
   @@index([operationId])
 }
 
+enum BookingActivityCategory {
+  LIFECYCLE   @map("lifecycle")
+  ATTENDEE    @map("attendee")
+  REMINDER    @map("reminder")
+  INTEGRATION @map("integration")
+}
+
+enum BookingActivityStatus {
+  SUCCESS @map("success")
+  FAILED  @map("failed")
+  PENDING @map("pending")
+}
+
+model BookingActivity {
+  id          String                  @id @default(uuid(7)) @db.Uuid
+  bookingUid  String
+  category    BookingActivityCategory
+  eventType   String
+  status      BookingActivityStatus   @default(SUCCESS)
+  timestamp   DateTime
+  createdAt   DateTime                @default(now())
+  actorType   String?
+  actorName   String?
+  actorEmail  String?
+  source      String?
+  titleKey    String
+  titleParams Json?
+  details     Json?
+
+  @@index([bookingUid])
+  @@index([bookingUid, timestamp])
+}
+
 enum PhoneNumberSubscriptionStatus {
   ACTIVE
   PAST_DUE

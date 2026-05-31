@@ -3,8 +3,8 @@ import type { TFunction } from "i18next";
 import type { PrismaClient } from "@calcom/prisma/client";
 import { TRPCError } from "@trpc/server";
 
-import { getBookingHistoryViewerService } from "@calcom/features/booking-audit/di/BookingHistoryViewerService.container";
-import type { DisplayBookingAuditLog } from "@calcom/features/booking-audit/lib/service/BookingAuditViewerService";
+import { getBookingActivityTimelineService } from "@calcom/features/booking-activity/di/BookingActivityTimelineService.container";
+import type { TimelineEvent } from "@calcom/features/booking-activity/lib/types";
 import {
   BookingAuditErrorCode,
   BookingAuditPermissionError,
@@ -44,16 +44,18 @@ export const getBookingHistoryHandler = async ({
   input,
 }: GetBookingHistoryOptions): Promise<{
   bookingUid: string;
-  auditLogs: DisplayBookingAuditLog[];
+  events: TimelineEvent[];
+  /** @deprecated Use `events` instead */
+  auditLogs: TimelineEvent[];
 }> => {
   const { user } = ctx;
   const { bookingUid } = input;
 
   const t = await getTranslation(user.locale ?? "en", "common");
-  const bookingHistoryViewerService = getBookingHistoryViewerService();
+  const timelineService = getBookingActivityTimelineService();
 
   try {
-    const result = await bookingHistoryViewerService.getHistoryForBooking({
+    const result = await timelineService.getTimelineForBooking({
       bookingUid,
       userId: user.id,
       userEmail: user.email,
@@ -61,7 +63,10 @@ export const getBookingHistoryHandler = async ({
       organizationId: user.organizationId,
     });
 
-    return result;
+    return {
+      ...result,
+      auditLogs: result.events,
+    };
   } catch (error) {
     if (error instanceof BookingAuditPermissionError) {
       throw new TRPCError({
