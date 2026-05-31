@@ -2137,4 +2137,26 @@ export class BookingRepository implements IBookingRepository {
       },
     });
   }
+
+  async findAuditExportMetadataByUids({ bookingUids }: { bookingUids: string[] }) {
+    if (bookingUids.length === 0) {
+      return [];
+    }
+
+    return this.prismaClient.booking.findMany({
+      where: {
+        uid: { in: bookingUids },
+      },
+      select: {
+        uid: true,
+        title: true,
+        userPrimaryEmail: true,
+        user: {
+          select: {
+            email: true,
+          },
+        },
+      },
+    });
+  }
 }

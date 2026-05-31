@@ -161,6 +161,11 @@ const getTabs = (
           trackingMetadata: { section: "organization", page: "privacy_and_security" },
         },
         {
+          name: "audit_export",
+          href: "/settings/organizations/audit-export",
+          trackingMetadata: { section: "organization", page: "audit_export" },
+        },
+        {
           name: "SSO",
           href: "/settings/organizations/sso",
           trackingMetadata: { section: "organization", page: "sso" },
@@ -256,6 +261,7 @@ const organizationRequiredKeys = ["organization"];
 const organizationAdminKeys = [
   "privacy",
   "privacy_and_security",
+  "audit_export",
   "SSO",
   "directory_sync",
   "delegation_credential",
