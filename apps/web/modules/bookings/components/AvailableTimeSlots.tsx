@@ -17,6 +17,7 @@ import { BookerLayouts } from "@calcom/prisma/zod-utils";
 import classNames from "@calcom/ui/classNames";
 
 import { AvailableTimesHeader } from "@calcom/web/modules/bookings/components/AvailableTimesHeader";
+import { SchedulingAssistantRecommendations } from "@calcom/web/modules/bookings/components/SchedulingAssistantRecommendations";
 import type { useScheduleForEventReturnType } from "@calcom/web/modules/schedules/hooks/useEvent";
 import { getQueryParam } from "@calcom/features/bookings/Booker/utils/query-param";
 
@@ -129,6 +130,17 @@ export const AvailableTimeSlots = ({
     return [];
   }, [date, extraDays, nonEmptyScheduleDaysFromSelectedDate]);
 
+  const [assistantStartTime, assistantEndTime] = useMemo((): [string | null, string | null] => {
+    if (dates.length === 0) {
+      return [null, null];
+    }
+
+    return [
+      dayjs(dates[0]).startOf("day").toISOString(),
+      dayjs(dates[dates.length - 1]).endOf("day").toISOString(),
+    ];
+  }, [dates]);
+
   const { slotsPerDay, toggleConfirmButton } = useSlotsForAvailableDates(dates, scheduleData?.slots);
 
   const overlayCalendarToggled =
@@ -191,6 +203,12 @@ export const AvailableTimeSlots = ({
 
   return (
     <>
+      <SchedulingAssistantRecommendations
+        startTime={assistantStartTime}
+        endTime={assistantEndTime}
+        onSelectTime={(time) => onTimeSelect(time, 0, seatsPerTimeSlot)}
+        className={customClassNames?.availableTimeSlotsContainer}
+      />
       <div
         className={classNames(
           `flex`,

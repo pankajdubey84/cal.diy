@@ -3129,6 +3129,8 @@
   "automatically_add_all_team_members": "Add all team members, including future members",
   "redirect_to": "Redirect to",
   "having_trouble_finding_time": "Having trouble finding a time?",
+  "scheduling_assistant_title": "Recommended times",
+  "scheduling_assistant_ai_powered": "AI",
   "show_more": "Show more",
   "signup_with_google": "Sign up with Google",
   "signup_with_microsoft": "Sign up with Microsoft",
