@@ -4,6 +4,7 @@ import { WEBAPP_URL } from "@calcom/lib/constants";
 import { useDebounce } from "@calcom/lib/hooks/useDebounce";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { trpc } from "@calcom/trpc/react";
+import { useImpersonation } from "@calcom/web/lib/hooks/useImpersonation";
 import { Avatar } from "@calcom/ui/components/avatar";
 import { Badge } from "@calcom/ui/components/badge";
 import { Button } from "@calcom/ui/components/button";
@@ -28,6 +29,13 @@ export function UsersTable() {
   const router = useRouter();
 
   const [userToDelete, setUserToDelete] = useState<number | null>(null);
+  const [userToImpersonate, setUserToImpersonate] = useState<{
+    id: number;
+    name: string | null;
+    username: string | null;
+    email: string;
+  } | null>(null);
+  const { startImpersonation, isLoading: isImpersonating } = useImpersonation();
 
   const deleteMutation = trpc.viewer.users.delete.useMutation({
     onSuccess: async () => {
@@ -169,6 +177,22 @@ export function UsersTable() {
                           href: `/settings/admin/users/${user.id}/edit`,
                           icon: "pencil" as const,
                         },
+                        ...(user.role !== "ADMIN" && !user.locked
+                          ? [
+                              {
+                                id: "impersonate",
+                                label: t("impersonate"),
+                                onClick: () =>
+                                  setUserToImpersonate({
+                                    id: user.id,
+                                    name: user.name,
+                                    username: user.username,
+                                    email: user.email,
+                                  }),
+                                icon: "eye" as const,
+                              },
+                            ]
+                          : []),
                         {
                           id: "reset-password",
                           label: t("reset_password"),
@@ -211,8 +235,52 @@ export function UsersTable() {
             deleteMutation.mutate({ userId: userToDelete });
           }}
         />
+        <ImpersonateUserDialog
+          user={userToImpersonate}
+          isLoading={isImpersonating}
+          onClose={() => setUserToImpersonate(null)}
+          onConfirm={async () => {
+            if (!userToImpersonate) return;
+            const success = await startImpersonation({ userId: userToImpersonate.id });
+            if (success) {
+              setUserToImpersonate(null);
+            }
+          }}
+        />
       </div>
     </div>
+  );
+}
+
+function ImpersonateUserDialog({
+  user,
+  isLoading,
+  onConfirm,
+  onClose,
+}: {
+  user: { id: number; name: string | null; username: string | null; email: string } | null;
+  isLoading: boolean;
+  onConfirm: () => void;
+  onClose: () => void;
+}) {
+  const { t } = useLocale();
+  return (
+    <Dialog open={!!user} onOpenChange={(open) => (open ? undefined : onClose())}>
+      <ConfirmationDialogContent
+        title={t("impersonate")}
+        confirmBtnText={t("impersonate")}
+        cancelBtnText={t("cancel")}
+        isPending={isLoading}
+        onConfirm={onConfirm}>
+        <p>{t("impersonation_user_tip")}</p>
+        {user && (
+          <p className="text-subtle mt-2 text-sm">
+            {user.name || user.username} ({user.email})
+          </p>
+        )}
+        <p className="text-subtle mt-2 text-xs">{t("impersonate_user_tip")}</p>
+      </ConfirmationDialogContent>
+    </Dialog>
   );
 }
 
