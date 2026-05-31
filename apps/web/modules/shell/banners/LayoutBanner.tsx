@@ -4,6 +4,9 @@ import AdminPasswordBanner, {
 import CalendarCredentialBanner, {
   type CalendarCredentialBannerProps,
 } from "@calcom/web/modules/users/components/CalendarCredentialBanner";
+import ImpersonationBanner, {
+  type ImpersonationBannerProps,
+} from "@calcom/web/modules/users/components/ImpersonationBanner";
 import {
   InvalidAppCredentialBanners,
   type InvalidAppCredentialBannersProps,
@@ -17,6 +20,7 @@ type BannerTypeProps = {
   adminPasswordBanner: AdminPasswordBannerProps;
   calendarCredentialBanner: CalendarCredentialBannerProps;
   invalidAppCredentialBanners: InvalidAppCredentialBannersProps;
+  impersonationBanner: ImpersonationBannerProps;
 };
 
 type BannerType = keyof BannerTypeProps;
@@ -34,6 +38,7 @@ export const BannerComponent: BannerComponent = {
   invalidAppCredentialBanners: (props: InvalidAppCredentialBannersProps) => (
     <InvalidAppCredentialBanners {...props} />
   ),
+  impersonationBanner: (props: ImpersonationBannerProps) => <ImpersonationBanner {...props} />,
 };
 
 interface BannerContainerProps {
@@ -44,19 +49,11 @@ export const BannerContainer: React.FC<BannerContainerProps> = ({ banners }) => 
   return (
     <div className="sticky top-0 z-10 w-full divide-y divide-black">
       {Object.keys(banners).map((key) => {
-        if (key === "verifyEmailBanner") {
-          const Banner = BannerComponent[key];
-          return <Banner data={banners[key]} key={key} />;
-        } else if (key === "adminPasswordBanner") {
-          const Banner = BannerComponent[key];
-          return <Banner data={banners[key]} key={key} />;
-        } else if (key === "calendarCredentialBanner") {
-          const Banner = BannerComponent[key];
-          return <Banner data={banners[key]} key={key} />;
-        } else if (key === "invalidAppCredentialBanners") {
-          const Banner = BannerComponent[key];
-          return <Banner data={banners[key]} key={key} />;
-        }
+        const bannerKey = key as BannerType;
+        const bannerData = banners[bannerKey];
+        if (!bannerData) return null;
+        const Banner = BannerComponent[bannerKey];
+        return <Banner data={bannerData} key={key} />;
       })}
     </div>
   );

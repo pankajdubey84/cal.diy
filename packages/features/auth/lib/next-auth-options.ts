@@ -54,6 +54,7 @@ import { dub } from "./dub";
 import { ErrorCode } from "./ErrorCode";
 import CalComAdapter from "./next-auth-custom-adapter";
 import { verifyPassword } from "./verifyPassword";
+import { authorizeImpersonation } from "@calcom/features/impersonation/lib/authorizeImpersonation";
 
 type UserWithProfiles = NonNullable<
   Awaited<ReturnType<UserRepository["findByEmailAndIncludeProfilesAndPassword"]>>
@@ -300,7 +301,17 @@ export const CalComCredentialsProvider = CredentialsProvider({
   authorize: authorizeCredentials,
 });
 
-const providers: Provider[] = [CalComCredentialsProvider];
+export const ImpersonationAuthProvider = CredentialsProvider({
+  id: "impersonation-auth",
+  name: "Impersonation",
+  type: "credentials",
+  credentials: {
+    token: { label: "Token", type: "text" },
+  },
+  authorize: authorizeImpersonation,
+});
+
+const providers: Provider[] = [CalComCredentialsProvider, ImpersonationAuthProvider];
 type SamlIdpUser = {
   id: number;
   userId: number;
@@ -544,16 +555,29 @@ export const getOptions = ({
           } as JWT;
           return updatedToken;
         }
+        if (account.provider === "impersonation-auth") {
+          const impersonatedBy = (user as User).impersonatedBy;
+          token.email = user.email ?? token.email;
+          const merged = await autoMergeIdentities();
+          return {
+            ...merged,
+            sub: String(user.id),
+            id: user.id,
+            impersonatedBy: impersonatedBy ?? undefined,
+          } as JWT;
+        }
+        const impersonatedBy = (user as User).impersonatedBy;
         // any other credentials, add user info
         return {
           ...token,
+          sub: String(user.id),
           id: user.id,
           name: user.name,
           username: user.username,
           orgAwareUsername: user?.org ? user.profile?.username : user.username,
           email: user.email,
           role: user.role,
-          impersonatedBy: user.impersonatedBy,
+          impersonatedBy: impersonatedBy ?? undefined,
           belongsToActiveTeam: user?.belongsToActiveTeam,
           org: user?.org,
           locale: user?.locale,

@@ -507,6 +507,9 @@ model User {
   agents                         Agent[]
   oAuthClients                   OAuthClient[]
   holidaySettings                UserHolidaySettings?
+  disableImpersonation           Boolean                       @default(false)
+  impersonatedSessions           Impersonation[]               @relation("ImpersonatedUser")
+  impersonationSessions          Impersonation[]               @relation("ImpersonatedBy")
 
   autoOptInFeatures Boolean @default(false)
 
@@ -519,6 +522,20 @@ model User {
   @@index([identityProvider])
   @@index([identityProviderId])
   @@map(name: "users")
+}
+
+model Impersonation {
+  id                 Int       @id @default(autoincrement())
+  createdAt          DateTime  @default(now())
+  endedAt            DateTime?
+  impersonatedUserId Int
+  impersonatedById   Int
+  impersonatedUser   User      @relation("ImpersonatedUser", fields: [impersonatedUserId], references: [id], onDelete: Cascade)
+  impersonatedBy     User      @relation("ImpersonatedBy", fields: [impersonatedById], references: [id], onDelete: Cascade)
+
+  @@index([impersonatedById])
+  @@index([impersonatedUserId])
+  @@map(name: "Impersonations")
 }
 
 model NotificationsSubscriptions {
