@@ -930,6 +930,9 @@ const CTA = ({ profileOptions }: { profileOptions: ProfileOption[] }) => {
         }}
         placeholder={t("search")}
       />
+      <Button variant="outline" href="/event-types/templates">
+        {t("event_type_templates")}
+      </Button>
       <Button
         data-testid="new-event-type"
         href={`?dialog=new&eventPage=${profileOptions[0]?.slug ?? ""}`}>

@@ -184,6 +184,14 @@ const _eventTypeMetaDataSchemaWithoutApps = z.object({
     })
     .optional(),
   bookerLayouts: bookerLayouts.optional(),
+  eventTemplateInstructions: z.string().optional(),
+  eventTemplateAttendeeMessaging: z
+    .object({
+      confirmation: z.string().optional(),
+      reminder: z.string().optional(),
+      cancellation: z.string().optional(),
+    })
+    .optional(),
 });
 
 export const eventTypeMetaDataSchemaWithUntypedApps = _eventTypeMetaDataSchemaWithoutApps.merge(

@@ -10,11 +10,11 @@ import slugify from "@calcom/lib/slugify";
 import turndown from "@calcom/lib/turndownService";
 import { Editor } from "@calcom/ui/components/editor";
 import { Form } from "@calcom/ui/components/form";
-import { TextAreaField } from "@calcom/ui/components/form";
-import { TextField } from "@calcom/ui/components/form";
+import { SelectField, TextAreaField, TextField } from "@calcom/ui/components/form";
 import { Tooltip } from "@calcom/ui/components/tooltip";
 import type { z } from "zod";
 import { createEventTypeInput } from "@calcom/features/eventtypes/lib/types";
+import { trpc } from "@calcom/trpc/react";
 
 type CreateEventTypeFormValues = z.infer<typeof createEventTypeInput>;
 
@@ -40,6 +40,14 @@ export default function CreateEventTypeForm({
   const [firstRender, setFirstRender] = useState(true);
 
   const { register } = form;
+  const { data: templates } = trpc.viewer.eventTypeTemplates.list.useQuery({});
+
+  const templateOptions =
+    templates?.map((template) => ({
+      label: template.name,
+      value: String(template.id),
+    })) ?? [];
+
   return (
     <Form
       form={form}
@@ -47,6 +55,30 @@ export default function CreateEventTypeForm({
         handleSubmit(values);
       }}>
       <div className="mt-3 stack-y-6 pb-11">
+        {templateOptions.length > 0 && (
+          <SelectField
+            label={t("use_event_type_template")}
+            placeholder={t("choose_template")}
+            options={templateOptions}
+            isClearable
+            onChange={(option) => {
+              if (!option) {
+                form.setValue("templateId", undefined);
+                return;
+              }
+              const template = templates?.find((item) => item.id === Number(option.value));
+              if (!template) return;
+              form.setValue("templateId", template.id);
+              if (template.description) {
+                form.setValue("description", template.description);
+              }
+              form.setValue("length", template.length);
+              if (!form.getValues("title")) {
+                form.setValue("title", template.name);
+              }
+            }}
+          />
+        )}
         <TextField
           label={t("title")}
           placeholder={t("quick_chat")}
