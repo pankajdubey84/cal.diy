@@ -25,6 +25,7 @@ export const ENDPOINTS = [
   "payments",
   "public",
   "timezones",
+  "schedulingAssistant",
   "slots",
   "travelSchedules",
   "users",

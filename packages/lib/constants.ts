@@ -280,6 +280,10 @@ export const IS_API_V2_E2E = process.env.IS_E2E === "true";
 export const ENABLE_ASYNC_TASKER =
   process.env.ENABLE_ASYNC_TASKER === "true" && !process.env.NEXT_PUBLIC_IS_E2E && !IS_API_V2_E2E;
 
+export const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
+export const OPENAI_SCHEDULING_MODEL = process.env.OPENAI_SCHEDULING_MODEL || "gpt-4o-mini";
+export const SCHEDULING_ASSISTANT_ENABLED = process.env.NEXT_PUBLIC_SCHEDULING_ASSISTANT_ENABLED !== "0";
+
 export const MICROSOFT_CALENDAR_SCOPES = [
   "User.Read",
   "Calendars.Read",
