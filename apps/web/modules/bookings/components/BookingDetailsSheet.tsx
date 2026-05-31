@@ -49,6 +49,7 @@ import {
   createBookingSheetKeydownHandler,
 } from "../lib/bookingSheetKeyboardHandler";
 import { JoinMeetingButton } from "./JoinMeetingButton";
+import { BookingHistory } from "../../booking-audit/components/BookingHistory";
 
 type BookingMetaData = z.infer<typeof bookingMetadataSchema>;
 
@@ -58,6 +59,7 @@ interface BookingDetailsSheetProps {
   userId?: number;
   userEmail?: string;
   bookingAuditEnabled?: boolean;
+  activityTimelineEnabled?: boolean;
 }
 
 export function BookingDetailsSheet({
@@ -66,6 +68,7 @@ export function BookingDetailsSheet({
   userId,
   userEmail,
   bookingAuditEnabled = false,
+  activityTimelineEnabled = true,
 }: BookingDetailsSheetProps) {
   const booking = useBookingDetailsSheetStore((state) => state.getSelectedBooking());
   const selectedBookingUid = useBookingDetailsSheetStore((state) => state.selectedBookingUid);
@@ -92,6 +95,7 @@ export function BookingDetailsSheet({
         userId={userId}
         userEmail={userEmail}
         bookingAuditEnabled={bookingAuditEnabled}
+        activityTimelineEnabled={activityTimelineEnabled}
       />
     </BookingActionsStoreProvider>
   );
@@ -104,21 +108,22 @@ interface BookingDetailsSheetInnerProps {
   userId?: number;
   userEmail?: string;
   bookingAuditEnabled?: boolean;
+  activityTimelineEnabled?: boolean;
 }
 
-function useActiveSegment(bookingAuditEnabled: boolean) {
+function useActiveSegment(activityTimelineEnabled: boolean) {
   const [activeSegment, setActiveSegmentInStore] = useBookingDetailsSheetStore(
     (state) => [state.activeSegment, state.setActiveSegment]
   );
 
   const getDerivedActiveSegment = ({
     activeSegment,
-    bookingAuditEnabled,
+    activityTimelineEnabled,
   }: {
     activeSegment: "info" | "history" | null;
-    bookingAuditEnabled: boolean;
+    activityTimelineEnabled: boolean;
   }) => {
-    if (!bookingAuditEnabled && activeSegment === "history") {
+    if (!activityTimelineEnabled && activeSegment === "history") {
       return "info";
     }
     return activeSegment ?? "info";
@@ -126,12 +131,12 @@ function useActiveSegment(bookingAuditEnabled: boolean) {
 
   const derivedActiveSegment = getDerivedActiveSegment({
     activeSegment,
-    bookingAuditEnabled,
+    activityTimelineEnabled,
   });
 
   const setDerivedActiveSegment = (segment: "info" | "history") => {
     setActiveSegmentInStore(
-      getDerivedActiveSegment({ activeSegment: segment, bookingAuditEnabled })
+      getDerivedActiveSegment({ activeSegment: segment, activityTimelineEnabled })
     );
   };
 
@@ -145,10 +150,10 @@ function BookingDetailsSheetInner({
   userId,
   userEmail,
   bookingAuditEnabled = false,
+  activityTimelineEnabled = true,
 }: BookingDetailsSheetInnerProps) {
   const { t } = useLocale();
-  const [activeSegment, setActiveSegment] =
-    useActiveSegment(bookingAuditEnabled);
+  const [activeSegment, setActiveSegment] = useActiveSegment(activityTimelineEnabled);
 
   // Fetch additional booking details for reschedule information
   const { data: bookingDetails } =
@@ -369,11 +374,11 @@ function BookingDetailsSheetInner({
               </SheetTitle>
             </div>
 
-            {bookingAuditEnabled && (
+            {activityTimelineEnabled && (
               <SegmentedControl
                 data={[
                   { value: "info", label: t("info") },
-                  { value: "history", label: t("history") },
+                  { value: "history", label: t("booking_activity_timeline") },
                 ]}
                 value={activeSegment}
                 onChange={(value) => setActiveSegment(value)}
@@ -427,7 +432,9 @@ function BookingDetailsSheetInner({
               </>
             )}
 
-            {/* Booking history removed (enterprise) */}
+            {activeSegment === "history" && activityTimelineEnabled && (
+              <BookingHistory bookingUid={booking.uid} />
+            )}
           </div>
         </SheetBody>
 

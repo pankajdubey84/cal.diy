@@ -150,6 +150,15 @@ async function postHandler(request: NextRequest) {
           elapsedMinutes: interval,
         },
       });
+
+      const { recordPendingConfirmationReminderSent } = await import(
+        "@calcom/features/booking-activity/lib/service/recordNotificationActivity"
+      );
+      void recordPendingConfirmationReminderSent({
+        bookingUid: booking.uid,
+        elapsedMinutes: interval,
+      });
+
       notificationsSent++;
     }
   }

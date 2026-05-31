@@ -15,8 +15,8 @@ import { BookingHistoryPage } from "@calcom/web/modules/booking-audit/components
 
 export const generateMetadata = async ({ params }: { params: Promise<{ uid: string }> }) =>
   await _generateMetadata(
-    (t) => t("booking_history"),
-    (t) => t("booking_history_description"),
+    (t) => t("booking_activity_timeline"),
+    (t) => t("booking_activity_timeline_description"),
     undefined,
     undefined,
     `/booking/${(await params).uid}/logs`
@@ -38,7 +38,7 @@ const Page = async ({ params }: PageProps) => {
   }
 
   return (
-    <ShellMainAppDir heading={t("booking_history")} subtitle={t("booking_history_description")}>
+    <ShellMainAppDir heading={t("booking_activity_timeline")} subtitle={t("booking_activity_timeline_description")}>
       <BookingHistoryPage bookingUid={bookingUid} />
     </ShellMainAppDir>
   );

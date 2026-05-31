@@ -1,10 +1,12 @@
 "use client";
 
 import type { AuditActorType } from "@calcom/features/booking-audit/lib/repository/IAuditActorRepository";
+import type { TimelineEvent, TimelineEventCategory } from "@calcom/features/booking-activity/lib/types";
 import ServerTrans from "@calcom/lib/components/ServerTrans";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
 import { trpc } from "@calcom/trpc/react";
 import { Avatar } from "@calcom/ui/components/avatar";
+import { Badge } from "@calcom/ui/components/badge";
 import { Button } from "@calcom/ui/components/button";
 import { FilterSearchField, Select } from "@calcom/ui/components/form";
 import { Icon, type IconName } from "@calcom/ui/components/icon";
@@ -30,38 +32,17 @@ type TranslationWithParams = {
 };
 
 type DisplayFieldValue =
-    | { type: "translationKey"; valueKey: string }
-    | { type: "rawValue"; value: string }
-    | { type: "rawValues"; values: string[] }
-    | { type: "translationsWithParams"; valuesWithParams: TranslationWithParams[] };
+  | { type: "translationKey"; valueKey: string }
+  | { type: "rawValue"; value: string }
+  | { type: "rawValues"; values: string[] }
+  | { type: "translationsWithParams"; valuesWithParams: TranslationWithParams[] };
 
 type DisplayField = {
-    labelKey: string;
-    fieldValue: DisplayFieldValue;
+  labelKey: string;
+  fieldValue: DisplayFieldValue;
 };
 
-type AuditLog = {
-  id: string;
-  action: string;
-  type: string;
-  timestamp: string;
-  source: string;
-  displayJson?: Record<string, unknown> | null;
-  actionDisplayTitle: TranslationWithParams;
-  displayFields?: DisplayField[] | null;
-  actor: {
-    type: AuditActorType;
-    displayName: string | null;
-    displayEmail: string | null;
-    displayAvatar: string | null;
-  };
-  impersonatedBy?: {
-    displayName: string;
-    displayEmail: string | null;
-    displayAvatar: string | null;
-  } | null;
-  hasError?: boolean;
-};
+type ActivityLog = TimelineEvent;
 
 interface BookingLogsFiltersProps {
   searchTerm: string;
@@ -69,10 +50,12 @@ interface BookingLogsFiltersProps {
   actorFilter: string | null;
   onActorFilterChange: (value: string | null) => void;
   actorOptions: Array<{ label: string; value: string }>;
+  categoryFilter: TimelineEventCategory | null;
+  onCategoryFilterChange: (value: TimelineEventCategory | null) => void;
 }
 
 interface BookingLogsTimelineProps {
-  logs: AuditLog[];
+  logs: ActivityLog[];
 }
 
 const ACTION_ICON_MAP: Record<string, IconName> = {
@@ -87,7 +70,26 @@ const ACTION_ICON_MAP: Record<string, IconName> = {
   ATTENDEE_REMOVED: "user-check",
   LOCATION_CHANGED: "map-pin",
   NO_SHOW_UPDATED: "ban",
+  PENDING_CONFIRMATION_REMINDER: "bell",
+  CONFIRMATION_NOTIFICATION_SENT: "mail",
+  RESCHEDULE_NOTIFICATION_SENT: "mail",
+  REQUEST_NOTIFICATION_SENT: "mail",
+  ADD_GUEST_NOTIFICATION_SENT: "mail",
+  CALENDAR_EVENT_CREATED: "calendar",
+  VIDEO_LINK_CREATED: "video",
+  PAYMENT_COMPLETED: "credit-card",
+  PAYMENT_FAILED: "credit-card",
+  WEBHOOK_DELIVERED: "zap",
+  WEBHOOK_FAILED: "zap",
+  WEBHOOK_SCHEDULED: "zap",
 } as const;
+
+const CATEGORY_ICON_MAP: Record<TimelineEventCategory, IconName> = {
+  lifecycle: "calendar",
+  attendee: "user-check",
+  reminder: "bell",
+  integration: "zap",
+};
 
 const ACTOR_ROLE_LABEL_MAP: Record<AuditActorType, string | null> = {
   GUEST: "guest",
@@ -97,14 +99,31 @@ const ACTOR_ROLE_LABEL_MAP: Record<AuditActorType, string | null> = {
   APP: null,
 } as const;
 
+const CATEGORY_LABEL_MAP: Record<TimelineEventCategory, string> = {
+  lifecycle: "activity_category_lifecycle",
+  attendee: "activity_category_attendee",
+  reminder: "activity_category_reminder",
+  integration: "activity_category_integration",
+};
+
 function BookingLogsFilters({
   searchTerm,
   onSearchChange,
   actorFilter,
   onActorFilterChange,
   actorOptions,
+  categoryFilter,
+  onCategoryFilterChange,
 }: BookingLogsFiltersProps) {
   const { t } = useLocale();
+
+  const categoryOptions = [
+    { label: t("activity_category_all"), value: "" },
+    { label: t("activity_category_lifecycle"), value: "lifecycle" },
+    { label: t("activity_category_attendee"), value: "attendee" },
+    { label: t("activity_category_reminder"), value: "reminder" },
+    { label: t("activity_category_integration"), value: "integration" },
+  ];
 
   return (
     <div className="flex flex-wrap gap-2 items-start">
@@ -114,6 +133,25 @@ function BookingLogsFilters({
           value={searchTerm}
           onChange={(e) => onSearchChange(e.target.value)}
           containerClassName=""
+        />
+      </div>
+
+      <div className="min-w-[140px]">
+        <Select
+          size="sm"
+          value={
+            categoryFilter
+              ? {
+                  label: categoryOptions.find((o) => o.value === categoryFilter)?.label ?? categoryFilter,
+                  value: categoryFilter,
+                }
+              : { label: t("activity_category_all"), value: "" }
+          }
+          onChange={(option) => {
+            if (!option) return;
+            onCategoryFilterChange((option.value as TimelineEventCategory) || null);
+          }}
+          options={categoryOptions}
         />
       </div>
 
@@ -136,10 +174,6 @@ function BookingLogsFilters({
   );
 }
 
-/**
- * Renders the action display title with support for Trans component interpolation
- * Handles translations with embedded components (e.g., links) for proper i18n support
- */
 function ActionTitle({ actionDisplayTitle }: { actionDisplayTitle: TranslationWithParams }) {
   const { t } = useLocale();
 
@@ -167,6 +201,22 @@ function ActionTitle({ actionDisplayTitle }: { actionDisplayTitle: TranslationWi
   }
 
   return <>{t(actionDisplayTitle.key, actionDisplayTitle.params)}</>;
+}
+
+function StatusBadge({ status }: { status: ActivityLog["status"] }) {
+  const { t } = useLocale();
+
+  if (status === "success") return null;
+
+  const color = status === "failed" ? "red" : "orange";
+  const labelKey =
+    status === "failed" ? "activity_status_failed" : "activity_status_pending";
+
+  return (
+    <Badge variant={color === "red" ? "red" : "orange"} className="ml-2">
+      {t(labelKey)}
+    </Badge>
+  );
 }
 
 interface JsonViewerProps {
@@ -234,6 +284,11 @@ function DisplayFieldValueComponent({ fieldValue }: DisplayFieldValueComponentPr
   }
 }
 
+function getEventIcon(log: ActivityLog): IconName {
+  if (log.hasError || log.status === "failed") return "triangle-alert";
+  return ACTION_ICON_MAP[log.eventType] ?? CATEGORY_ICON_MAP[log.category] ?? "sparkles";
+}
+
 function BookingLogsTimeline({ logs }: BookingLogsTimelineProps) {
   const { t } = useLocale();
   const [expandedLogIds, setExpandedLogIds] = useState<Set<string>>(new Set());
@@ -261,7 +316,7 @@ function BookingLogsTimeline({ logs }: BookingLogsTimelineProps) {
   if (logs.length === 0) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted">{t("no_audit_logs_found")}</p>
+        <p className="text-muted">{t("no_activity_events_found")}</p>
       </div>
     );
   }
@@ -272,15 +327,17 @@ function BookingLogsTimeline({ logs }: BookingLogsTimelineProps) {
         const isLast = index === logs.length - 1;
         const isExpanded = expandedLogIds.has(log.id);
         const showJson = showJsonMap[log.id] || false;
-        const actorRole = ACTOR_ROLE_LABEL_MAP[log.actor.type] ?? null;
+        const actorRole =
+          log.actor.type !== "SYSTEM" ? (ACTOR_ROLE_LABEL_MAP[log.actor.type as AuditActorType] ?? null) : null;
+
         return (
           <div key={log.id} className="flex gap-1">
             <div className="flex flex-col items-center self-stretch">
               <div className="pt-2 shrink-0">
                 <div className="bg-subtle rounded-[3.556px] p-1 flex items-center justify-center w-4 h-4">
                   <Icon
-                    name={log.hasError ? "triangle-alert" : (ACTION_ICON_MAP[log.action] ?? "sparkles")}
-                    className={`h-3 w-3 ${log.hasError ? "text-attention" : "text-subtle"}`}
+                    name={getEventIcon(log)}
+                    className={`h-3 w-3 ${log.hasError || log.status === "failed" ? "text-attention" : "text-subtle"}`}
                   />
                 </div>
               </div>
@@ -291,10 +348,16 @@ function BookingLogsTimeline({ logs }: BookingLogsTimelineProps) {
               <div className="px-3 mb-2">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
-                    <h3 className="text-sm font-medium leading-4 text-emphasis">
-                      <ActionTitle actionDisplayTitle={log.actionDisplayTitle} />
-                    </h3>
-                    <div className="flex items-center gap-1 mt-1 text-xs text-subtle">
+                    <div className="flex items-center flex-wrap gap-1">
+                      <h3 className="text-sm font-medium leading-4 text-emphasis">
+                        <ActionTitle actionDisplayTitle={log.actionDisplayTitle} />
+                      </h3>
+                      <StatusBadge status={log.status} />
+                    </div>
+                    <div className="flex items-center gap-1 mt-1 text-xs text-subtle flex-wrap">
+                      <Badge variant="gray" className="text-[10px] py-0">
+                        {t(CATEGORY_LABEL_MAP[log.category])}
+                      </Badge>
                       {log.actor.displayAvatar && (
                         <Avatar
                           size="xs"
@@ -330,19 +393,22 @@ function BookingLogsTimeline({ logs }: BookingLogsTimelineProps) {
 
                   {isExpanded && (
                     <div className="bg-default rounded-lg m-0.5 text-xs">
-                      {/* Render displayFields if available, otherwise show type */}
                       {log.displayFields && log.displayFields.length > 0
                         ? log.displayFields.map((field, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-start gap-2 py-2 border-b px-3 border-subtle">
-                            <span className="font-medium text-emphasis w-[140px]">{t(field.labelKey)}</span>
-                            <span className="font-medium">
-                              <DisplayFieldValueComponent fieldValue={field.fieldValue} />
-                            </span>
-                          </div>
-                        ))
+                            <div
+                              key={idx}
+                              className="flex items-start gap-2 py-2 border-b px-3 border-subtle">
+                              <span className="font-medium text-emphasis w-[140px]">{t(field.labelKey)}</span>
+                              <span className="font-medium">
+                                <DisplayFieldValueComponent fieldValue={field.fieldValue} />
+                              </span>
+                            </div>
+                          ))
                         : null}
+                      <div className="flex items-start gap-2 py-2 border-b px-3 border-subtle">
+                        <span className="font-medium text-emphasis w-[140px]">{t("activity_event_type")}</span>
+                        <span className="text-default">{log.eventType}</span>
+                      </div>
                       <div className="flex items-start gap-2 py-2 border-b px-3 border-subtle">
                         <span className="font-medium text-emphasis w-[140px]">{t("actor")}</span>
                         <span className="text-default">{log.actor.displayName || log.actor.type}</span>
@@ -357,12 +423,22 @@ function BookingLogsTimeline({ logs }: BookingLogsTimelineProps) {
                           <span className="text-default">{log.impersonatedBy.displayName}</span>
                         </div>
                       )}
-                      <div className="flex items-start gap-2 py-2 border-b px-3 border-subtle">
-                        <span className="font-medium text-emphasis w-[140px]">
-                          {t("booking_audit_action.source")}
-                        </span>
-                        <span className="text-default">{log.source}</span>
-                      </div>
+                      {log.source && (
+                        <div className="flex items-start gap-2 py-2 border-b px-3 border-subtle">
+                          <span className="font-medium text-emphasis w-[140px]">
+                            {t("booking_audit_action.source")}
+                          </span>
+                          <span className="text-default">{log.source}</span>
+                        </div>
+                      )}
+                      {log.operationId && (
+                        <div className="flex items-start gap-2 py-2 border-b px-3 border-subtle">
+                          <span className="font-medium text-emphasis w-[140px]">
+                            {t("activity_operation_id")}
+                          </span>
+                          <span className="text-default font-mono text-[10px]">{log.operationId}</span>
+                        </div>
+                      )}
                       <div className="flex items-start gap-2 py-2 px-3 border-b border-subtle">
                         <span className="font-medium text-emphasis w-[140px]">{t("timestamp")}</span>
                         <span className="text-default">
@@ -396,10 +472,15 @@ function BookingLogsTimeline({ logs }: BookingLogsTimelineProps) {
   );
 }
 
-function useBookingLogsFilters(auditLogs: AuditLog[], searchTerm: string, actorFilter: string | null) {
+function useBookingLogsFilters(
+  activityLogs: ActivityLog[],
+  searchTerm: string,
+  actorFilter: string | null,
+  categoryFilter: TimelineEventCategory | null
+) {
   const { t } = useLocale();
 
-  const filteredLogs = auditLogs.filter((log) => {
+  const filteredLogs = activityLogs.filter((log) => {
     const doesMatchDisplayFields = (): boolean => {
       return (
         log.displayFields?.some((field) => {
@@ -439,18 +520,20 @@ function useBookingLogsFilters(auditLogs: AuditLog[], searchTerm: string, actorF
 
     const matchesSearch =
       !searchTerm ||
-      log.action.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      log.eventType.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      log.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
       log.actor.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
       doesMatchDisplayFields() ||
       doesMatchActionDisplayTitle();
 
     const matchesActor = !actorFilter || log.actor.displayName === actorFilter;
+    const matchesCategory = !categoryFilter || log.category === categoryFilter;
 
-    return matchesSearch && matchesActor;
+    return matchesSearch && matchesActor && matchesCategory;
   });
 
   const uniqueActorNames = Array.from(
-    new Set(auditLogs.map((log) => log.actor.displayName).filter((name): name is string => Boolean(name)))
+    new Set(activityLogs.map((log) => log.actor.displayName).filter((name): name is string => Boolean(name)))
   );
 
   const actorOptions = uniqueActorNames.map((actorName) => ({
@@ -464,14 +547,20 @@ function useBookingLogsFilters(auditLogs: AuditLog[], searchTerm: string, actorF
 export function BookingHistory({ bookingUid }: BookingHistoryProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [actorFilter, setActorFilter] = useState<string | null>(null);
+  const [categoryFilter, setCategoryFilter] = useState<TimelineEventCategory | null>(null);
   const { t } = useLocale();
   const { data, isLoading, error } = trpc.viewer.bookings.getBookingHistory.useQuery({
     bookingUid,
   });
 
-  const auditLogs = data?.auditLogs || [];
+  const activityLogs = data?.events || [];
 
-  const { filteredLogs, actorOptions } = useBookingLogsFilters(auditLogs, searchTerm, actorFilter);
+  const { filteredLogs, actorOptions } = useBookingLogsFilters(
+    activityLogs,
+    searchTerm,
+    actorFilter,
+    categoryFilter
+  );
 
   if (error) {
     return (
@@ -503,6 +592,8 @@ export function BookingHistory({ bookingUid }: BookingHistoryProps) {
         actorFilter={actorFilter}
         onActorFilterChange={setActorFilter}
         actorOptions={actorOptions}
+        categoryFilter={categoryFilter}
+        onCategoryFilterChange={setCategoryFilter}
       />
 
       <BookingLogsTimeline logs={filteredLogs} />

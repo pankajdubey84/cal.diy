@@ -7,6 +7,38 @@ import { withReporting } from "@calcom/lib/sentryWrapper";
 import type { TraceContext } from "@calcom/lib/tracing";
 import { distributedTracing } from "@calcom/lib/tracing/factory";
 
+async function recordWebhookDelivery({
+  bookingUid,
+  trigger,
+  webhookUrl,
+  webhookId,
+  success,
+  httpStatus,
+  errorMessage,
+}: {
+  bookingUid: string;
+  trigger: string;
+  webhookUrl: string;
+  webhookId: string;
+  success: boolean;
+  httpStatus?: number;
+  errorMessage?: string;
+}) {
+  const { recordWebhookActivity } = await import(
+    "@calcom/features/booking-activity/lib/service/recordNotificationActivity"
+  );
+  await recordWebhookActivity({
+    bookingUid,
+    trigger,
+    webhookUrl,
+    webhookId,
+    success,
+    httpStatus,
+    errorMessage,
+    scheduled: process.env.TASKER_ENABLE_WEBHOOKS === "1",
+  });
+}
+
 async function _handleWebhookTrigger(args: {
   subscriberOptions: GetSubscriberOptions;
   eventTrigger: string;
@@ -23,19 +55,48 @@ async function _handleWebhookTrigger(args: {
     if (args.isDryRun) return;
 
     const subscribers = await getWebhooks(args.subscriberOptions);
+    const bookingUid = isEventPayload(args.webhookData) ? args.webhookData.uid : undefined;
 
-    const promises = subscribers.map((sub) =>
-      sendPayload(sub.secret, args.eventTrigger, new Date().toISOString(), sub, args.webhookData).catch(
-        (e) => {
-          if (isEventPayload(args.webhookData)) {
-            tracingLogger.error(
-              `Error executing webhook for event: ${args.eventTrigger}, URL: ${sub.subscriberUrl}, booking id: ${args.webhookData.bookingId}, booking uid: ${args.webhookData.uid}`,
-              safeStringify(e)
-            );
-          }
+    const promises = subscribers.map(async (sub) => {
+      try {
+        const result = await sendPayload(
+          sub.secret,
+          args.eventTrigger,
+          new Date().toISOString(),
+          sub,
+          args.webhookData
+        );
+
+        if (bookingUid) {
+          void recordWebhookDelivery({
+            bookingUid,
+            trigger: args.eventTrigger,
+            webhookUrl: sub.subscriberUrl ?? "unknown",
+            webhookId: sub.id,
+            success: result.ok,
+            httpStatus: result.status,
+            errorMessage: result.ok ? undefined : `HTTP ${result.status}`,
+          });
         }
-      )
-    );
+      } catch (e) {
+        if (isEventPayload(args.webhookData)) {
+          tracingLogger.error(
+            `Error executing webhook for event: ${args.eventTrigger}, URL: ${sub.subscriberUrl}, booking id: ${args.webhookData.bookingId}, booking uid: ${args.webhookData.uid}`,
+            safeStringify(e)
+          );
+        }
+        if (bookingUid) {
+          void recordWebhookDelivery({
+            bookingUid,
+            trigger: args.eventTrigger,
+            webhookUrl: sub.subscriberUrl ?? "unknown",
+            webhookId: sub.id,
+            success: false,
+            errorMessage: e instanceof Error ? e.message : String(e),
+          });
+        }
+      }
+    });
     await Promise.all(promises);
   } catch (error) {
     tracingLogger.error("Error while sending webhook", error);
