@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, type Mock } from "vitest";
 
 import { BookingRepository } from "@calcom/features/bookings/repositories/BookingRepository";
+import { PrismaOrgMembershipRepository } from "@calcom/features/membership/repositories/PrismaOrgMembershipRepository";
 import { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
 
 import {
@@ -11,6 +12,11 @@ import {
 
 vi.mock("@calcom/features/bookings/repositories/BookingRepository");
 vi.mock("@calcom/features/membership/repositories/MembershipRepository");
+vi.mock("@calcom/features/membership/repositories/PrismaOrgMembershipRepository", () => ({
+  PrismaOrgMembershipRepository: {
+    isLoggedInUserOrgAdminOfBookingHost: vi.fn().mockResolvedValue(false),
+  },
+}));
 
 const DB = {
   bookings: {} as Record<
@@ -106,6 +112,17 @@ describe("BookingAuditAccessService", () => {
       await expect(
         service.assertPermissions({ bookingUid, userId: 123, organizationId: null })
       ).rejects.toThrow(BookingAuditErrorCode.PERMISSION_DENIED);
+    });
+
+    it("should grant access to org admins for bookings owned by org members", async () => {
+      const bookingUid = "test-booking-uid";
+      createMockBooking({ bookingUid, userId: 456 });
+
+      vi.spyOn(PrismaOrgMembershipRepository, "isLoggedInUserOrgAdminOfBookingHost").mockResolvedValue(true);
+
+      await expect(
+        service.assertPermissions({ bookingUid, userId: 123, organizationId: 10 })
+      ).resolves.not.toThrow();
     });
 
     it("should throw BOOKING_NOT_FOUND_OR_PERMISSION_DENIED when booking does not exist", async () => {

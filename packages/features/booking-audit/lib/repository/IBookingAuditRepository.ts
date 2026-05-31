@@ -67,6 +67,22 @@ export type BookingAuditWithActor = BookingAudit & {
   };
 };
 
+export type BookingAuditWithFullActor = BookingAuditWithActor & {
+  actor: BookingAuditWithActor["actor"] & {
+    email: string | null;
+    phone: string | null;
+  };
+};
+
+export type FindForOrganizationParams = {
+  organizationId: number;
+  fromDate: Date;
+  toDate: Date;
+  actions?: BookingAuditAction[];
+  limit: number;
+  offset: number;
+};
+
 export interface IBookingAuditRepository {
   /**
    * Creates a new booking audit record
@@ -88,4 +104,12 @@ export interface IBookingAuditRepository {
    * @returns Array of RESCHEDULED audit logs with actor information, ordered by timestamp DESC
    */
   findRescheduledLogsOfBooking(bookingUid: string): Promise<BookingAuditWithActor[]>;
+
+  /**
+   * Retrieves paginated audit logs for all bookings belonging to an organization.
+   */
+  findForOrganization(params: FindForOrganizationParams): Promise<{
+    auditLogs: BookingAuditWithFullActor[];
+    totalCount: number;
+  }>;
 }

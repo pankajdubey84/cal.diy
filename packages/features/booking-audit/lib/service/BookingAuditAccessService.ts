@@ -1,4 +1,5 @@
 import type { BookingRepository } from "@calcom/features/bookings/repositories/BookingRepository";
+import { PrismaOrgMembershipRepository } from "@calcom/features/membership/repositories/PrismaOrgMembershipRepository";
 import type { MembershipRepository } from "@calcom/features/membership/repositories/MembershipRepository";
 
 export enum BookingAuditErrorCode {
@@ -37,11 +38,12 @@ export class BookingAuditAccessService {
 
   /**
    * Check if user has permission to view audit logs for a booking.
-   * In cal.diy (no orgs/teams/PBAC), the booking owner always has access.
+   * Booking owners and organization administrators can view audit logs.
    */
   async assertPermissions({
     bookingUid,
     userId,
+    organizationId,
   }: {
     bookingUid: string;
     userId: number;
@@ -58,9 +60,19 @@ export class BookingAuditAccessService {
       throw new BookingAuditPermissionError(BookingAuditErrorCode.BOOKING_HAS_NO_OWNER);
     }
 
-    // In cal.diy, the booking owner can always view their own audit logs
     if (bookingOwnerId === userId) {
       return;
+    }
+
+    if (organizationId) {
+      const isOrgAdmin = await PrismaOrgMembershipRepository.isLoggedInUserOrgAdminOfBookingHost(
+        userId,
+        bookingOwnerId
+      );
+
+      if (isOrgAdmin) {
+        return;
+      }
     }
 
     throw new BookingAuditPermissionError(BookingAuditErrorCode.PERMISSION_DENIED);
