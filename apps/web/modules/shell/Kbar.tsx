@@ -26,9 +26,12 @@ import {
   useMatches,
   useRegisterActions,
 } from "kbar";
+import { checkAdminOrOwner } from "@calcom/features/auth/lib/checkAdminOrOwner";
 import { useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { useEffect, useMemo } from "react";
+
+import { useOrgGlobalSearchActions } from "./useOrgGlobalSearchActions";
 
 type ShortcutArrayType = {
   shortcuts?: string[];
@@ -323,6 +326,11 @@ function CommandKey(): JSX.Element {
 
 const KBarContent = (): JSX.Element => {
   const { t } = useLocale();
+  const session = useSession();
+  const isOrgAdmin = checkAdminOrOwner(session.data?.user?.org?.role);
+  const searchPlaceholder = isOrgAdmin
+    ? t("org_global_search_placeholder")
+    : t("kbar_search_placeholder");
 
   return (
     <KBarPortal>
@@ -331,7 +339,7 @@ const KBarContent = (): JSX.Element => {
           <div className="flex items-center justify-center border-subtle border-b">
             <SearchIcon className="mx-3 h-4 w-4 text-default" />
             <KBarSearch
-              defaultPlaceholder={t("kbar_search_placeholder")}
+              defaultPlaceholder={searchPlaceholder}
               className="w-full rounded-sm border-0 bg-default px-0 py-2.5 text-default placeholder:text-subtle focus:ring-0 focus-visible:outline-none"
             />
           </div>
@@ -463,6 +471,7 @@ function RenderResults(): JSX.Element {
 
   useEventTypesAction();
   useUpcomingBookingsAction();
+  useOrgGlobalSearchActions();
 
   if (results.length === 0 && searchQuery.trim().length > 0) {
     return <NoResultsFound searchQuery={searchQuery} />;
