@@ -115,6 +115,14 @@ const KBAR_ACTION_CONFIGS: ActionConfig[] = [
     href: "/availability",
   },
   {
+    id: "scheduling-assistant",
+    name: "scheduling_assistant_title",
+    section: "availability",
+    shortcut: ["s", "i"],
+    keywords: "scheduling assistant ai recommendations optimal meeting times",
+    href: "/scheduling-assistant",
+  },
+  {
     id: "profile",
     name: "profile",
     section: "profile",
