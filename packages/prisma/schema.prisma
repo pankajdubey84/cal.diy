@@ -305,6 +305,57 @@ model EventType {
   @@index([restrictionScheduleId])
 }
 
+enum EventTemplateScope {
+  PERSONAL
+  TEAM
+  ORGANIZATION
+}
+
+model EventTemplate {
+  id                Int                @id @default(autoincrement())
+  title             String
+  description       String?
+  instructions      String?
+  attendeeMessaging String?
+  length            Int                @default(30)
+  /// @zod.import(["import { eventTypeLocations } from '../../zod-utils'"]).custom.use(eventTypeLocations)
+  locations         Json?
+  /// @zod.import(["import { eventTypeBookingFields } from '../../zod-utils'"]).custom.use(eventTypeBookingFields)
+  bookingFields     Json?
+  /// @zod.import(["import { EventTypeMetaDataSchema } from '../../zod-utils'"]).custom.use(EventTypeMetaDataSchema)
+  metadata          Json?
+  scope             EventTemplateScope @default(PERSONAL)
+  userId            Int?
+  user              User?              @relation("EventTemplateOwner", fields: [userId], references: [id], onDelete: Cascade)
+  teamId            Int?
+  team              Team?              @relation("EventTemplateTeam", fields: [teamId], references: [id], onDelete: Cascade)
+  organizationId    Int?
+  organization      Team?              @relation("EventTemplateOrganization", fields: [organizationId], references: [id], onDelete: Cascade)
+  createdById       Int
+  createdBy         User               @relation("EventTemplateCreatedBy", fields: [createdById], references: [id], onDelete: Cascade)
+  teamShares        EventTemplateTeamShare[]
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([userId])
+  @@index([teamId])
+  @@index([organizationId])
+  @@index([createdById])
+  @@index([scope])
+}
+
+model EventTemplateTeamShare {
+  id              Int           @id @default(autoincrement())
+  eventTemplateId Int
+  eventTemplate   EventTemplate @relation(fields: [eventTemplateId], references: [id], onDelete: Cascade)
+  teamId          Int
+  team            Team          @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([eventTemplateId, teamId])
+  @@index([eventTemplateId])
+  @@index([teamId])
+}
+
 model Credential {
   id           Int     @id @default(autoincrement())
   // @@type is deprecated
@@ -507,6 +558,8 @@ model User {
   agents                         Agent[]
   oAuthClients                   OAuthClient[]
   holidaySettings                UserHolidaySettings?
+  eventTemplates                 EventTemplate[]       @relation("EventTemplateOwner")
+  createdEventTemplates          EventTemplate[]       @relation("EventTemplateCreatedBy")
 
   autoOptInFeatures Boolean @default(false)
 
@@ -644,6 +697,9 @@ model Team {
   // Monthly proration tracking
   seatChangeLogs    SeatChangeLog[]
   monthlyProrations MonthlyProration[]
+  eventTemplates    EventTemplate[]            @relation("EventTemplateTeam")
+  orgEventTemplates EventTemplate[]            @relation("EventTemplateOrganization")
+  eventTemplateShares EventTemplateTeamShare[]
 
   @@unique([slug, parentId])
   @@index([parentId])
