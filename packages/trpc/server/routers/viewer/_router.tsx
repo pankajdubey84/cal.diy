@@ -15,6 +15,7 @@ import { credentialsRouter } from "./credentials/_router";
 import { deploymentSetupRouter } from "./deploymentSetup/_router";
 import { eventTypesRouter } from "./eventTypes/_router";
 import { eventTypesRouter as heavyEventTypesRouter } from "./eventTypes/heavy/_router";
+import { eventTemplatesRouter } from "./eventTemplates/_router";
 import { feedbackRouter } from "./feedback/_router";
 import { googleWorkspaceRouter } from "./googleWorkspace/_router";
 import { holidaysRouter } from "./holidays/_router";
@@ -40,6 +41,7 @@ export const viewerRouter = router({
   credentials: credentialsRouter,
   eventTypes: eventTypesRouter,
   eventTypesHeavy: heavyEventTypesRouter,
+  eventTemplates: eventTemplatesRouter,
   availability: availabilityRouter,
   timezones: timezonesRouter,
   webhook: webhookRouter,
