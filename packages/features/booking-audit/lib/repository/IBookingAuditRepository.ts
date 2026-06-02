@@ -3,6 +3,8 @@ import type { AuditActorType } from "./IAuditActorRepository";
 import type { ActionSource } from "../types/actionSource";
 import type { BookingAuditContext } from "../dto/types";
 
+export type { AuditActorType };
+
 export type BookingAuditType = "RECORD_CREATED" | "RECORD_UPDATED" | "RECORD_DELETED";
 
 /**
@@ -67,6 +69,37 @@ export type BookingAuditWithActor = BookingAudit & {
   };
 };
 
+export type OrganizationAuditExportRecord = {
+  id: string;
+  bookingUid: string;
+  action: BookingAuditAction;
+  type: BookingAuditType;
+  timestamp: Date;
+  source: ActionSource;
+  operationId: string;
+  data: JsonValue;
+  context: BookingAuditContext | null;
+  actor: {
+    id: string;
+    type: AuditActorType;
+    userUuid: string | null;
+    attendeeId: number | null;
+    credentialId: number | null;
+    name: string | null;
+    email: string | null;
+    createdAt: Date;
+  };
+};
+
+export type FindForOrganizationExportParams = {
+  organizationTeamIds: number[];
+  afterTimestamp: Date;
+  beforeTimestamp: Date;
+  limit: number;
+  offset: number;
+  bookingUid?: string;
+};
+
 export interface IBookingAuditRepository {
   /**
    * Creates a new booking audit record
@@ -88,4 +121,11 @@ export interface IBookingAuditRepository {
    * @returns Array of RESCHEDULED audit logs with actor information, ordered by timestamp DESC
    */
   findRescheduledLogsOfBooking(bookingUid: string): Promise<BookingAuditWithActor[]>;
+
+  /**
+   * Retrieves paginated audit logs scoped to an organization for compliance export.
+   */
+  findForOrganizationExport(
+    params: FindForOrganizationExportParams
+  ): Promise<{ records: OrganizationAuditExportRecord[]; totalCount: number }>;
 }
