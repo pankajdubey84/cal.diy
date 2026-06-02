@@ -54,6 +54,7 @@ import { dub } from "./dub";
 import { ErrorCode } from "./ErrorCode";
 import CalComAdapter from "./next-auth-custom-adapter";
 import { verifyPassword } from "./verifyPassword";
+import { verifyImpersonationToken } from "@calcom/features/impersonation/lib/signImpersonationToken";
 
 type UserWithProfiles = NonNullable<
   Awaited<ReturnType<UserRepository["findByEmailAndIncludeProfilesAndPassword"]>>
@@ -300,7 +301,67 @@ export const CalComCredentialsProvider = CredentialsProvider({
   authorize: authorizeCredentials,
 });
 
-const providers: Provider[] = [CalComCredentialsProvider];
+export const ImpersonationCredentialsProvider = CredentialsProvider({
+  id: "impersonation-auth",
+  name: "Impersonation",
+  type: "credentials",
+  credentials: {
+    token: { label: "Token", type: "text" },
+  },
+  authorize: async (credentials) => {
+    if (!credentials?.token) {
+      return null;
+    }
+
+    try {
+      const payload = await verifyImpersonationToken(credentials.token);
+      const userRepo = new UserRepository(prisma);
+      const targetUserRecord = await prisma.user.findUnique({
+        where: { id: payload.targetUserId },
+        select: { email: true, locked: true },
+      });
+
+      if (!targetUserRecord || targetUserRecord.locked) {
+        return null;
+      }
+
+      const user = await userRepo.findByEmailAndIncludeProfilesAndPassword({
+        email: targetUserRecord.email,
+      });
+
+      if (!user) {
+        return null;
+      }
+
+      const hasActiveTeams = checkIfUserBelongsToActiveTeam(user);
+      const baseUser = AdapterUserPresenter.fromCalUser(user, user.role, hasActiveTeams);
+
+      if (payload.type === "start") {
+        if (!payload.impersonatedById) {
+          return null;
+        }
+
+        const impersonator = await prisma.user.findUnique({
+          where: { id: payload.impersonatedById },
+          select: { id: true, uuid: true, role: true },
+        });
+
+        if (!impersonator) {
+          return null;
+        }
+
+        return { ...baseUser, impersonatedBy: impersonator };
+      }
+
+      return baseUser;
+    } catch (error) {
+      log.error("Impersonation authorization failed", { error });
+      return null;
+    }
+  },
+});
+
+const providers: Provider[] = [CalComCredentialsProvider, ImpersonationCredentialsProvider];
 type SamlIdpUser = {
   id: number;
   userId: number;
@@ -438,6 +499,7 @@ export const getOptions = ({
           name: session?.name ?? token.name,
           username: session?.username ?? token.username,
           email: session?.email ?? token.email,
+          impersonatedBy: session?.impersonatedBy ?? token.impersonatedBy,
         } as JWT;
       }
       const autoMergeIdentities = async () => {
@@ -547,6 +609,7 @@ export const getOptions = ({
         // any other credentials, add user info
         return {
           ...token,
+          sub: String(user.id),
           id: user.id,
           name: user.name,
           username: user.username,

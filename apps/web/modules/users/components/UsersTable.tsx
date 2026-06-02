@@ -3,6 +3,7 @@
 import { WEBAPP_URL } from "@calcom/lib/constants";
 import { useDebounce } from "@calcom/lib/hooks/useDebounce";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
+import { useImpersonation } from "@calcom/web/lib/hooks/useImpersonation";
 import { trpc } from "@calcom/trpc/react";
 import { Avatar } from "@calcom/ui/components/avatar";
 import { Badge } from "@calcom/ui/components/badge";
@@ -21,6 +22,7 @@ const FETCH_LIMIT = 25;
 
 export function UsersTable() {
   const { t } = useLocale();
+  const { startImpersonating, isStarting } = useImpersonation();
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const utils = trpc.useUtils();
   const [searchTerm, setSearchTerm] = useState<string>("");
@@ -168,6 +170,16 @@ export function UsersTable() {
                           label: t("edit"),
                           href: `/settings/admin/users/${user.id}/edit`,
                           icon: "pencil" as const,
+                        },
+                        {
+                          id: "impersonate",
+                          label: t("impersonate"),
+                          onClick: () =>
+                            startImpersonating({
+                              userId: user.id,
+                            }),
+                          disabled: isStarting,
+                          icon: "lock" as const,
                         },
                         {
                           id: "reset-password",
