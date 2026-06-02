@@ -11,4 +11,6 @@ export const BOOKING_AUDIT_DI_TOKENS = {
   AUDIT_ACTOR_REPOSITORY_MODULE: Symbol("AuditActorRepositoryModule"),
   BOOKING_HISTORY_VIEWER_SERVICE: Symbol("BookingHistoryViewerService"),
   BOOKING_HISTORY_VIEWER_SERVICE_MODULE: Symbol("BookingHistoryViewerServiceModule"),
+  BOOKING_AUDIT_EXPORT_SERVICE: Symbol("BookingAuditExportService"),
+  BOOKING_AUDIT_EXPORT_SERVICE_MODULE: Symbol("BookingAuditExportServiceModule"),
 };

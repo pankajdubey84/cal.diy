@@ -6,6 +6,7 @@ import { timezonesRouter } from "../publicViewer/timezones/_router";
 import { adminRouter } from "./admin/_router";
 import { apiKeysRouter } from "./apiKeys/_router";
 import { appsRouter } from "./apps/_router";
+import { auditRouter } from "./audit/_router";
 import { authRouter } from "./auth/_router";
 import { availabilityRouter } from "./availability/_router";
 import { bookingsRouter } from "./bookings/_router";
@@ -51,6 +52,7 @@ export const viewerRouter = router({
   oAuth: oAuthRouter,
   googleWorkspace: googleWorkspaceRouter,
   admin: adminRouter,
+  audit: auditRouter,
   apiKeys: apiKeysRouter,
   ooo: oooRouter,
   holidays: holidaysRouter,

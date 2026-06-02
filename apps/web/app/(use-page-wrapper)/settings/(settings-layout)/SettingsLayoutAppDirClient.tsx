@@ -279,7 +279,14 @@ const useTabs = ({
 }) => {
   const session = useSession();
   const { data: user } = trpc.viewer.me.get.useQuery({ includePasswordAdded: true });
-  const orgBranding = null as { id?: number; slug?: string; name?: string; logoUrl?: string | null } | null;
+  const orgBranding = user?.organization?.id
+    ? {
+        id: user.organization.id,
+        slug: user.organization.slug ?? undefined,
+        name: user.organization.name ?? undefined,
+        logoUrl: user.organization.logoUrl ?? null,
+      }
+    : null;
   const isAdmin = session.data?.user.role === UserPermissionRole.ADMIN;
 
   const processTabsMemod = useMemo(() => {
