@@ -2,9 +2,12 @@ import { useSession } from "next-auth/react";
 
 import { appStoreMetadata } from "@calcom/app-store/appStoreMetaData";
 import dayjs from "@calcom/dayjs";
+import { MIN_SEARCH_QUERY_LENGTH } from "@calcom/features/organization-search/lib/service/OrganizationGlobalSearchService";
 import { useLocale } from "@calcom/lib/hooks/useLocale";
+import { useDebounce } from "@calcom/lib/hooks/useDebounce";
 import { isMac } from "@calcom/lib/isMac";
 import { trpc } from "@calcom/trpc/react";
+import useMeQuery from "@calcom/trpc/react/hooks/useMeQuery";
 import { Tooltip } from "@calcom/ui/components/tooltip";
 import {
   ArrowDownIcon,
@@ -32,6 +35,10 @@ import { useEffect, useMemo } from "react";
 
 type ShortcutArrayType = {
   shortcuts?: string[];
+};
+
+type OrgSearchAction = Action & {
+  subtitle?: string;
 };
 
 type ActionConfig = {
@@ -307,6 +314,55 @@ function useUpcomingBookingsAction(): void {
   useRegisterActions(bookingActions, [bookingActions]);
 }
 
+function useOrgGlobalSearchActions(): { isFetching: boolean; isOrgAdmin: boolean } {
+  const router = useRouter();
+  const { searchQuery } = useKBar((state) => ({ searchQuery: state.searchQuery }));
+  const { data: user } = useMeQuery();
+  const isOrgAdmin = user?.organization?.isOrgAdmin ?? false;
+  const debouncedQuery = useDebounce(searchQuery.trim(), 300);
+
+  const { data, isFetching } = trpc.viewer.globalSearch.search.useQuery(
+    { query: debouncedQuery },
+    {
+      enabled: isOrgAdmin && debouncedQuery.length >= MIN_SEARCH_QUERY_LENGTH,
+      refetchOnWindowFocus: false,
+      staleTime: 30_000,
+    }
+  );
+
+  const searchActions: OrgSearchAction[] = useMemo(() => {
+    if (!data?.results) return [];
+
+    return data.results.map((result) => ({
+      id: result.id,
+      name: result.title,
+      subtitle: result.subtitle,
+      section: { name: result.section, priority: getOrgSearchSectionPriority(result.type) },
+      keywords: `org search ${result.type} ${result.title} ${result.subtitle ?? ""} ${debouncedQuery}`,
+      perform: () => router.push(result.href),
+    }));
+  }, [data?.results, debouncedQuery, router]);
+
+  useRegisterActions(searchActions, [searchActions]);
+
+  return { isFetching, isOrgAdmin };
+}
+
+function getOrgSearchSectionPriority(type: string): number {
+  switch (type) {
+    case "booking":
+      return 1000;
+    case "attendee":
+      return 900;
+    case "eventType":
+      return 800;
+    case "user":
+      return 700;
+    default:
+      return 600;
+  }
+}
+
 const KBarRoot = ({ children }: { children: ReactNode }): JSX.Element => {
   const router = useRouter();
   const actions = useMemo(() => buildKbarActions(router.push), [router.push]);
@@ -323,6 +379,8 @@ function CommandKey(): JSX.Element {
 
 const KBarContent = (): JSX.Element => {
   const { t } = useLocale();
+  const { data: user } = useMeQuery();
+  const isOrgAdmin = user?.organization?.isOrgAdmin ?? false;
 
   return (
     <KBarPortal>
@@ -331,7 +389,9 @@ const KBarContent = (): JSX.Element => {
           <div className="flex items-center justify-center border-subtle border-b">
             <SearchIcon className="mx-3 h-4 w-4 text-default" />
             <KBarSearch
-              defaultPlaceholder={t("kbar_search_placeholder")}
+              defaultPlaceholder={
+                isOrgAdmin ? t("kbar_search_placeholder_org_admin") : t("kbar_search_placeholder")
+              }
               className="w-full rounded-sm border-0 bg-default px-0 py-2.5 text-default placeholder:text-subtle focus:ring-0 focus-visible:outline-none"
             />
           </div>
@@ -413,17 +473,30 @@ function renderResultItem(item: string | Action, active: boolean, t: (key: strin
     borderLeft = "2px solid var(--cal-border)";
   }
 
+  const orgSearchAction = item as OrgSearchAction;
+
   return (
     <div
       style={{ background, borderLeft, color: "var(--cal-text)" }}
       className="flex items-center justify-between px-4 py-2.5 text-sm transition hover:cursor-pointer">
-      <span>{t(item.name)}</span>
+      <div className="min-w-0">
+        <div className="truncate">{t(item.name)}</div>
+        {orgSearchAction.subtitle ? (
+          <div className="truncate text-subtle text-xs">{orgSearchAction.subtitle}</div>
+        ) : null}
+      </div>
       <DisplayShortcuts shortcuts={item.shortcut} />
     </div>
   );
 }
 
-function NoResultsFound({ searchQuery }: { searchQuery: string }): JSX.Element {
+function NoResultsFound({
+  searchQuery,
+  isOrgSearchPending,
+}: {
+  searchQuery: string;
+  isOrgSearchPending: boolean;
+}): JSX.Element {
   const { t } = useLocale();
   const helpUrl = `https://cal.com/help/welcome?search=${encodeURIComponent(searchQuery)}`;
 
@@ -439,6 +512,10 @@ function NoResultsFound({ searchQuery }: { searchQuery: string }): JSX.Element {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [helpUrl]);
+
+  if (isOrgSearchPending) {
+    return <div className="px-4 py-6 text-center text-sm text-subtle">{t("org_global_search_loading")}</div>;
+  }
 
   return (
     <div className="px-4 py-6 text-center">
@@ -463,9 +540,16 @@ function RenderResults(): JSX.Element {
 
   useEventTypesAction();
   useUpcomingBookingsAction();
+  const { isFetching: isOrgSearchPending, isOrgAdmin } = useOrgGlobalSearchActions();
 
-  if (results.length === 0 && searchQuery.trim().length > 0) {
-    return <NoResultsFound searchQuery={searchQuery} />;
+  const trimmedSearchQuery = searchQuery.trim();
+  const isWaitingForOrgSearch =
+    isOrgAdmin && trimmedSearchQuery.length >= MIN_SEARCH_QUERY_LENGTH && isOrgSearchPending;
+
+  if (results.length === 0 && trimmedSearchQuery.length > 0) {
+    return (
+      <NoResultsFound searchQuery={searchQuery} isOrgSearchPending={isWaitingForOrgSearch} />
+    );
   }
 
   return (
