@@ -474,6 +474,9 @@ model User {
 
   // Used to lock the user account
   locked                         Boolean                       @default(false)
+  disableImpersonation           Boolean                       @default(false)
+  impersonationsReceived         Impersonations[]              @relation("ImpersonatedUser")
+  impersonationsDone             Impersonations[]              @relation("ImpersonatedBy")
   platformOAuthClients           PlatformOAuthClient[]
   AccessToken                    AccessToken[]
   RefreshToken                   RefreshToken[]
@@ -745,9 +748,10 @@ model Membership {
   id              Int               @id @default(autoincrement())
   teamId          Int
   userId          Int
-  accepted        Boolean           @default(false)
-  role            MembershipRole
-  customRoleId    String?
+  accepted              Boolean           @default(false)
+  role                  MembershipRole
+  disableImpersonation  Boolean           @default(false)
+  customRoleId          String?
   customRole      Role?             @relation(fields: [customRoleId], references: [id])
   team            Team              @relation(fields: [teamId], references: [id], onDelete: Cascade)
   user            User              @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -762,6 +766,18 @@ model Membership {
   @@index([accepted])
   @@index([role])
   @@index([customRoleId])
+}
+
+model Impersonations {
+  id                 Int      @id @default(autoincrement())
+  createdAt          DateTime @default(now())
+  impersonatedUserId Int
+  impersonatedById   Int
+  impersonatedUser   User     @relation("ImpersonatedUser", fields: [impersonatedUserId], references: [id], onDelete: Cascade)
+  impersonatedBy     User     @relation("ImpersonatedBy", fields: [impersonatedById], references: [id], onDelete: Cascade)
+
+  @@index([impersonatedUserId])
+  @@index([impersonatedById])
 }
 
 model VerificationToken {

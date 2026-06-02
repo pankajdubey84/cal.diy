@@ -52,6 +52,7 @@ import { EventTypesList } from "./BulkActions/EventTypesList";
 import { ChangeUserRoleModal } from "./ChangeUserRoleModal";
 import { DeleteMemberModal } from "./DeleteMemberModal";
 import { EditUserSheet } from "./EditSheet/EditUserSheet";
+import { ImpersonateMemberModal } from "./ImpersonateMemberModal";
 import { InviteMemberModal } from "./InviteMemberModal";
 import type { UserTableAction, UserTableState, UserTableUser } from "./types";
 import { TableActions } from "./UserTableActions";
@@ -736,7 +737,13 @@ function UserListTableContent({
 
       {state.deleteMember.showModal && <DeleteMemberModal state={state} dispatch={dispatch} />}
       {state.inviteMember.showModal && <InviteMemberModal dispatch={dispatch} />}
-      {/* Impersonation modal removed (enterprise) */}
+      {state.impersonateMember.showModal && (
+        <ImpersonateMemberModal
+          state={state}
+          dispatch={dispatch}
+          organizationId={session?.user.org?.id}
+        />
+      )}
       {state.changeMemberRole.showModal && <ChangeUserRoleModal dispatch={dispatch} state={state} />}
       {state.editSheet.showModal && (
         <EditUserSheet
